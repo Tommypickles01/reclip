@@ -1,39 +1,101 @@
 import os
 import uuid
 import glob
-import json
-import subprocess
 import threading
+import yt_dlp
 from flask import Flask, request, jsonify, send_file, render_template
 
-app = Flask(__name__)
-DOWNLOAD_DIR = os.path.join(os.path.dirname(__file__), "downloads")
+_base = os.environ.get("RECLIP_BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
+_app_dir = os.environ.get("RECLIP_APP_DIR", os.path.dirname(os.path.abspath(__file__)))
+app = Flask(__name__, template_folder=os.path.join(_base, "templates"), static_folder=os.path.join(_base, "static"))
+DOWNLOAD_DIR = os.path.join(_app_dir, "downloads")
 os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 
 jobs = {}
+
+# Errors that indicate YouTube bot-detection — worth retrying with browser cookies
+_BOT_ERRORS = (
+    "page needs to be reloaded",
+    "access denied",
+    "sign in to confirm",
+    "not a bot",
+)
+
+YDL_BASE = {
+    "noplaylist": True,
+    "quiet": True,
+    # android client works without PO tokens; ios/mweb require GVS PO tokens and will fail
+    "extractor_args": {"youtube": {"player_client": ["android", "tv_embedded"]}},
+}
+
+_BROWSERS = ["chrome", "edge", "firefox", "brave"]
+
+
+def _is_bot_error(e):
+    return any(msg in str(e).lower() for msg in _BOT_ERRORS)
+
+
+def _extract_info(opts, url):
+    """extract_info with automatic browser-cookie fallback on bot detection."""
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            return ydl.extract_info(url, download=False)
+    except Exception as e:
+        if not _is_bot_error(e):
+            raise
+    for browser in _BROWSERS:
+        try:
+            with yt_dlp.YoutubeDL({**opts, "cookiesfrombrowser": (browser,)}) as ydl:
+                return ydl.extract_info(url, download=False)
+        except Exception as e:
+            if not _is_bot_error(e):
+                raise
+    raise Exception("YouTube is blocking the request. Open YouTube in your browser and try again.")
+
+
+def _download(opts, url):
+    """ydl.download with automatic browser-cookie fallback on bot detection."""
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            ydl.download([url])
+        return
+    except Exception as e:
+        if not _is_bot_error(e):
+            raise
+    for browser in _BROWSERS:
+        try:
+            with yt_dlp.YoutubeDL({**opts, "cookiesfrombrowser": (browser,)}) as ydl:
+                ydl.download([url])
+            return
+        except Exception as e:
+            if not _is_bot_error(e):
+                raise
+    raise Exception("YouTube is blocking the request. Open YouTube in your browser and try again.")
 
 
 def run_download(job_id, url, format_choice, format_id):
     job = jobs[job_id]
     out_template = os.path.join(DOWNLOAD_DIR, f"{job_id}.%(ext)s")
 
-    cmd = ["yt-dlp", "--no-playlist", "-o", out_template]
-
     if format_choice == "audio":
-        cmd += ["-x", "--audio-format", "mp3"]
-    elif format_id:
-        cmd += ["-f", f"{format_id}+bestaudio/best", "--merge-output-format", "mp4"]
+        ydl_opts = {
+            **YDL_BASE,
+            "format": "bestaudio/best",
+            "outtmpl": out_template,
+            "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3"}],
+        }
     else:
-        cmd += ["-f", "bestvideo+bestaudio/best", "--merge-output-format", "mp4"]
-
-    cmd.append(url)
+        # Prefer the chosen format; fall back to best merged mp4, then best overall
+        fmt = f"{format_id}+bestaudio/best[ext=mp4]/best" if format_id else "best[ext=mp4]/best"
+        ydl_opts = {
+            **YDL_BASE,
+            "format": fmt,
+            "outtmpl": out_template,
+            "merge_output_format": "mp4",
+        }
 
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-        if result.returncode != 0:
-            job["status"] = "error"
-            job["error"] = result.stderr.strip().split("\n")[-1]
-            return
+        _download(ydl_opts, url)
 
         files = glob.glob(os.path.join(DOWNLOAD_DIR, f"{job_id}.*"))
         if not files:
@@ -59,15 +121,11 @@ def run_download(job_id, url, format_choice, format_id):
         job["file"] = chosen
         ext = os.path.splitext(chosen)[1]
         title = job.get("title", "").strip()
-        # Sanitize title for filename
         if title:
             safe_title = "".join(c for c in title if c not in r'\/:*?"<>|').strip()[:20].strip()
             job["filename"] = f"{safe_title}{ext}" if safe_title else os.path.basename(chosen)
         else:
             job["filename"] = os.path.basename(chosen)
-    except subprocess.TimeoutExpired:
-        job["status"] = "error"
-        job["error"] = "Download timed out (5 min limit)"
     except Exception as e:
         job["status"] = "error"
         job["error"] = str(e)
@@ -85,19 +143,17 @@ def get_info():
     if not url:
         return jsonify({"error": "No URL provided"}), 400
 
-    cmd = ["yt-dlp", "--no-playlist", "-j", url]
+    ydl_opts = {**YDL_BASE}
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-        if result.returncode != 0:
-            return jsonify({"error": result.stderr.strip().split("\n")[-1]}), 400
+        info = _extract_info(ydl_opts, url)
 
-        info = json.loads(result.stdout)
-
-        # Build quality options — keep best format per resolution
+        # Build quality options — prefer pre-merged formats (both video+audio)
         best_by_height = {}
         for f in info.get("formats", []):
             height = f.get("height")
-            if height and f.get("vcodec", "none") != "none":
+            has_video = f.get("vcodec", "none") not in ("none", None)
+            has_audio = f.get("acodec", "none") not in ("none", None)
+            if height and has_video and has_audio:
                 tbr = f.get("tbr") or 0
                 if height not in best_by_height or tbr > (best_by_height[height].get("tbr") or 0):
                     best_by_height[height] = f
@@ -118,8 +174,6 @@ def get_info():
             "uploader": info.get("uploader", ""),
             "formats": formats,
         })
-    except subprocess.TimeoutExpired:
-        return jsonify({"error": "Timed out fetching video info"}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
