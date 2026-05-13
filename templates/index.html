@@ -3,213 +3,317 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ReClip — Free Media Downloader</title>
+  <title>CLIPPED — Download anything.</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f4f1eb;
-      --fg: #3a3a38;
-      --accent: #e85d2a;
-      --accent-hover: #d04e1f;
-      --muted: #9c9889;
-      --card: #fff;
-      --card-border: #e2ded6;
-      --success: #2d8a4e;
-      --error: #c43d3d;
-      --radius: 14px;
-      --shimmer: linear-gradient(90deg, #ebe8e2 25%, #f0ede7 50%, #ebe8e2 75%);
+      --bg: #000;
+      --surface: rgba(255,255,255,0.055);
+      --surface-hover: rgba(255,255,255,0.08);
+      --surface-active: rgba(255,255,255,0.11);
+      --border: rgba(255,255,255,0.09);
+      --border-focus: rgba(10,132,255,0.55);
+      --text-primary: #f5f5f7;
+      --text-secondary: #86868b;
+      --text-dim: rgba(255,255,255,0.25);
+      --accent: #0a84ff;
+      --accent-hover: #409cff;
+      --success: #30d158;
+      --error: #ff453a;
+      --r-sm: 10px;
+      --r-md: 14px;
+      --r-lg: 20px;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
     }
 
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
-      font-family: 'DM Mono', monospace;
+      font-family: var(--font);
       background: var(--bg);
-      color: var(--fg);
+      color: var(--text-primary);
       min-height: 100vh;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
 
-    body::after {
+    /* Ambient glow */
+    body::before {
       content: '';
       position: fixed;
-      inset: 0;
-      opacity: 0.03;
+      top: -30%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 900px;
+      height: 700px;
+      background: radial-gradient(ellipse at 50% 30%,
+        rgba(10,132,255,0.1) 0%,
+        rgba(10,132,255,0.04) 40%,
+        transparent 70%);
       pointer-events: none;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-      background-size: 128px;
+      z-index: 0;
     }
 
     .page {
+      position: relative;
+      z-index: 1;
       max-width: 620px;
       margin: 0 auto;
-      padding: 60px 24px 80px;
+      padding: 80px 24px 100px;
     }
 
-    .brand { margin-bottom: 48px; }
-    .brand h1 {
-      font-family: 'Instrument Serif', serif;
-      font-size: 4.2rem;
-      font-weight: 400;
-      letter-spacing: -0.03em;
-      line-height: 1;
-      color: var(--fg);
+    /* ── Brand ── */
+    .brand { margin-bottom: 52px; }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
     }
-    .brand h1 em { font-style: italic; color: var(--accent); }
-    .brand p {
-      margin-top: 10px;
-      font-size: 0.78rem;
-      color: var(--muted);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      background: var(--accent);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 1px rgba(10,132,255,0.4), 0 4px 20px rgba(10,132,255,0.3);
+    }
+
+    .brand-mark svg {
+      width: 18px;
+      height: 18px;
+      color: #fff;
+      stroke-width: 2.5;
+    }
+
+    .brand h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+    }
+
+    .brand-tagline {
+      font-size: 1rem;
+      color: var(--text-secondary);
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      padding-left: 50px;
+    }
+
+    /* ── Input ── */
+    .url-wrap {
+      position: relative;
+      margin-bottom: 10px;
     }
 
     textarea {
       width: 100%;
-      padding: 18px 20px;
-      border: 1.5px solid var(--card-border);
-      border-radius: var(--radius);
-      background: var(--card);
-      color: var(--fg);
-      font-family: 'DM Mono', monospace;
-      font-size: 0.88rem;
+      padding: 15px 78px 15px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 0.9375rem;
+      line-height: 1.45;
       outline: none;
       resize: none;
-      min-height: 56px;
-      transition: border-color 0.25s, box-shadow 0.25s;
-      margin-bottom: 6px;
+      min-height: 52px;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
     }
+
     textarea:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(232, 93, 42, 0.08);
+      border-color: var(--border-focus);
+      background: var(--surface-hover);
+      box-shadow: 0 0 0 3px rgba(10,132,255,0.12);
     }
-    textarea::placeholder { color: var(--muted); }
+
+    textarea::placeholder { color: var(--text-dim); }
+
+    .paste-btn {
+      position: absolute;
+      top: 50%;
+      right: 10px;
+      transform: translateY(-50%);
+      padding: 5px 12px;
+      background: var(--surface-active);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .paste-btn:hover {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fff;
+    }
 
     .hint {
-      font-size: 0.7rem;
-      color: var(--muted);
-      margin-bottom: 20px;
-      letter-spacing: 0.02em;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      padding-left: 2px;
+      margin-bottom: 16px;
+      letter-spacing: 0.01em;
     }
 
+    /* ── Controls ── */
     .controls {
       display: flex;
       gap: 10px;
-      margin-bottom: 6px;
       align-items: center;
     }
+
     .pill-group {
       display: flex;
-      border: 1.5px solid var(--card-border);
-      border-radius: 10px;
-      overflow: hidden;
-      background: var(--card);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      padding: 3px;
+      gap: 2px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
     }
+
     .pill {
-      padding: 9px 18px;
-      font-family: 'DM Mono', monospace;
-      font-size: 0.76rem;
+      padding: 7px 18px;
       border: none;
+      border-radius: 7px;
       background: transparent;
-      color: var(--muted);
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 0.8125rem;
+      font-weight: 500;
       cursor: pointer;
-      transition: all 0.2s;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
+      transition: all 0.18s;
     }
-    .pill.active { background: var(--fg); color: var(--bg); }
-    .pill:not(.active):hover { color: var(--fg); }
+
+    .pill.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 1px 6px rgba(10,132,255,0.4);
+    }
+
+    .pill:not(.active):hover {
+      color: var(--text-primary);
+      background: var(--surface-hover);
+    }
 
     .fetch-btn {
       flex: 1;
-      padding: 10px 20px;
-      border: none;
-      border-radius: 10px;
+      padding: 11px 22px;
       background: var(--accent);
+      border: none;
+      border-radius: var(--r-sm);
       color: #fff;
-      font-family: 'DM Mono', monospace;
-      font-size: 0.82rem;
-      font-weight: 500;
+      font-family: var(--font);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
       cursor: pointer;
-      transition: background 0.2s, transform 0.1s;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+      box-shadow: 0 1px 8px rgba(10,132,255,0.35);
     }
-    .fetch-btn:hover { background: var(--accent-hover); }
-    .fetch-btn:active { transform: scale(0.98); }
-    .fetch-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
-    /* Cards */
+    .fetch-btn:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 2px 16px rgba(10,132,255,0.45);
+    }
+
+    .fetch-btn:active { transform: scale(0.99); }
+    .fetch-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* ── Cards ── */
     .cards { margin-top: 24px; }
 
     .card {
       display: flex;
       gap: 14px;
-      border: 1.5px solid var(--card-border);
-      border-radius: var(--radius);
-      background: var(--card);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
       padding: 14px;
       margin-bottom: 10px;
-      animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      animation: fadeUp 0.38s cubic-bezier(0.16,1,0.3,1) both;
     }
-    @keyframes slideUp {
+
+    @keyframes fadeUp {
       from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: translateY(0); }
+      to   { opacity: 1; transform: translateY(0); }
     }
 
     .card-thumb {
-      width: 120px;
-      min-width: 120px;
-      height: 80px;
-      border-radius: 8px;
+      width: 118px;
+      min-width: 118px;
+      height: 76px;
+      border-radius: 10px;
       overflow: hidden;
-      background: var(--card-border);
+      background: var(--surface-active);
       flex-shrink: 0;
-      position: relative;
     }
+
     .card-thumb img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
-    /* No-thumbnail icon */
-    .card-thumb .no-thumb {
+
+    .card-thumb.loading {
+      background: linear-gradient(90deg,
+        rgba(255,255,255,0.04) 25%,
+        rgba(255,255,255,0.09) 50%,
+        rgba(255,255,255,0.04) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease-in-out infinite;
+    }
+
+    @keyframes shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .skeleton-line {
+      height: 11px;
+      border-radius: 6px;
+      background: linear-gradient(90deg,
+        rgba(255,255,255,0.04) 25%,
+        rgba(255,255,255,0.09) 50%,
+        rgba(255,255,255,0.04) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease-in-out infinite;
+      margin-bottom: 8px;
+    }
+
+    .skeleton-line.medium { width: 68%; }
+    .skeleton-line.short  { width: 36%; height: 9px; }
+
+    .no-thumb {
       width: 100%;
       height: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--muted);
-    }
-    .card-thumb .no-thumb svg {
-      width: 28px;
-      height: 28px;
-      opacity: 0.5;
+      color: var(--text-dim);
     }
 
-    /* Shimmer skeleton for loading state */
-    .card-thumb.loading {
-      background: var(--shimmer);
-      background-size: 200% 100%;
-      animation: shimmer 1.5s infinite;
-    }
-    .skeleton-line {
-      height: 12px;
-      border-radius: 4px;
-      background: var(--shimmer);
-      background-size: 200% 100%;
-      animation: shimmer 1.5s infinite;
-      margin-bottom: 6px;
-    }
-    .skeleton-line.short { width: 40%; height: 10px; }
-    .skeleton-line.medium { width: 75%; }
-    @keyframes shimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
-    }
+    .no-thumb svg { width: 22px; height: 22px; }
 
     .card-body {
       flex: 1;
@@ -218,21 +322,22 @@
       flex-direction: column;
       justify-content: center;
     }
+
     .card-title {
-      font-family: 'Instrument Serif', serif;
-      font-size: 1rem;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
       line-height: 1.3;
-      color: var(--fg);
       margin-bottom: 2px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+
     .card-meta {
-      font-size: 0.68rem;
-      color: var(--muted);
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
       margin-bottom: 8px;
     }
 
@@ -244,136 +349,143 @@
     }
 
     .card-dl-btn {
-      padding: 6px 14px;
+      padding: 5px 14px;
+      background: var(--accent);
       border: none;
       border-radius: 7px;
-      background: var(--fg);
-      color: var(--bg);
-      font-family: 'DM Mono', monospace;
-      font-size: 0.7rem;
-      font-weight: 500;
+      color: #fff;
+      font-family: var(--font);
+      font-size: 0.8125rem;
+      font-weight: 600;
       cursor: pointer;
-      transition: all 0.2s;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
+      transition: background 0.15s;
     }
-    .card-dl-btn:hover { background: #2d2d2a; }
-    .card-dl-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .card-dl-btn.done { background: var(--success); color: #fff; }
-    .card-dl-btn.error { background: var(--error); color: #fff; }
 
-    .card-status {
-      font-size: 0.68rem;
-      color: var(--muted);
-    }
+    .card-dl-btn:hover   { background: var(--accent-hover); }
+    .card-dl-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .card-dl-btn.done    { background: var(--success); }
+    .card-dl-btn.error   { background: var(--error); }
+
+    .card-status { font-size: 0.75rem; color: var(--text-secondary); }
     .card-status.downloading { color: var(--accent); }
-    .card-status.done { color: var(--success); }
-    .card-status.error { color: var(--error); }
+    .card-status.done        { color: var(--success); }
+    .card-status.error       { color: var(--error); }
 
     .q-chip {
       padding: 4px 10px;
-      border: 1.5px solid var(--card-border);
+      border: 1px solid var(--border);
       border-radius: 6px;
       background: transparent;
-      color: var(--muted);
-      font-family: 'DM Mono', monospace;
-      font-size: 0.65rem;
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 0.75rem;
+      font-weight: 500;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: all 0.15s;
     }
+
     .q-chip.active {
-      border-color: var(--fg);
-      color: var(--fg);
-      background: rgba(26,26,24,0.04);
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(10,132,255,0.1);
     }
-    .q-chip:hover:not(.active) { border-color: var(--muted); }
+
+    .q-chip:hover:not(.active) {
+      border-color: rgba(255,255,255,0.25);
+      color: var(--text-primary);
+    }
 
     /* Error card */
     .card.card-error {
-      border-color: rgba(196, 61, 61, 0.2);
-      background: rgba(196, 61, 61, 0.03);
-    }
-    .card-error-icon {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(196, 61, 61, 0.08);
-      color: var(--error);
-    }
-    .card-error-icon svg {
-      width: 24px;
-      height: 24px;
-    }
-    .card-error-msg {
-      font-size: 0.72rem;
-      color: var(--error);
-      margin-top: 2px;
-      line-height: 1.4;
-    }
-    .card-error-url {
-      font-size: 0.65rem;
-      color: var(--muted);
-      word-break: break-all;
-      margin-top: 4px;
+      border-color: rgba(255,69,58,0.2);
+      background: rgba(255,69,58,0.04);
     }
 
-    /* Download all bar */
-    .dl-all-bar {
-      display: flex;
-      gap: 10px;
-      margin-top: 16px;
+    .card-error-icon {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--error);
+      background: rgba(255,69,58,0.1);
     }
+
+    .card-error-icon svg { width: 20px; height: 20px; }
+    .card-error-msg { font-size: 0.8125rem; color: var(--error); line-height: 1.4; }
+    .card-error-url { font-size: 0.6875rem; color: var(--text-secondary); word-break: break-all; margin-top: 3px; }
+
+    /* Download all */
+    .dl-all-bar { display: flex; gap: 10px; margin-top: 14px; }
+
     .dl-all-btn {
       flex: 1;
-      padding: 12px;
-      border: none;
-      border-radius: 10px;
-      background: var(--fg);
-      color: var(--bg);
-      font-family: 'DM Mono', monospace;
-      font-size: 0.82rem;
-      font-weight: 500;
+      padding: 13px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 0.9375rem;
+      font-weight: 600;
       cursor: pointer;
-      transition: all 0.2s;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      transition: background 0.15s, border-color 0.15s;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
     }
-    .dl-all-btn:hover { background: #2d2d2a; }
+
+    .dl-all-btn:hover { background: var(--surface-active); border-color: rgba(255,255,255,0.15); }
     .dl-all-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
+    /* Spinner */
     .spin {
       display: inline-block;
       width: 10px; height: 10px;
-      border: 2px solid currentColor;
+      border: 1.5px solid currentColor;
       border-right-color: transparent;
       border-radius: 50%;
-      animation: spin 0.6s linear infinite;
+      animation: spin 0.65s linear infinite;
       vertical-align: middle;
+      margin-right: 4px;
     }
+
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    /* ── Footer ── */
     .footer {
-      margin-top: 48px;
+      margin-top: 60px;
       text-align: center;
-      font-size: 0.68rem;
-      color: var(--muted);
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      line-height: 1.8;
     }
 
-    /* Mobile */
+    .platform-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
+    .platform-chip {
+      padding: 4px 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 0.6875rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    .footer-copy {
+      font-size: 0.6875rem;
+      color: var(--text-dim);
+      letter-spacing: 0.03em;
+    }
+
+    /* ── Mobile ── */
     @media (max-width: 500px) {
-      .brand h1 { font-size: 3rem; }
-      .page { padding: 40px 16px 60px; }
-      .card { flex-direction: column; gap: 10px; }
-      .card-thumb {
-        width: 100%;
-        min-width: unset;
-        height: 160px;
-      }
+      .page { padding: 52px 16px 72px; }
+      .brand h1 { font-size: 1.6rem; }
+      .brand-tagline { padding-left: 0; margin-top: 6px; }
+      .card { flex-direction: column; }
+      .card-thumb { width: 100%; min-width: unset; height: 160px; }
       .card-title { white-space: normal; }
       .controls { flex-wrap: wrap; }
       .fetch-btn { width: 100%; }
@@ -382,13 +494,24 @@
 </head>
 <body>
   <div class="page">
+
     <div class="brand">
-      <h1>Re<em>Clip</em></h1>
-      <p>Free media downloader</p>
+      <div class="brand-lockup">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v13M7 11l5 5 5-5M3 19h18"/>
+          </svg>
+        </div>
+        <h1>CLIPPED</h1>
+      </div>
+      <p class="brand-tagline">Download anything.</p>
     </div>
 
-    <textarea id="urls" placeholder="Paste one or more URLs..." rows="2"></textarea>
-    <p class="hint">Multiple links? Separate with spaces, commas, or newlines.</p>
+    <div class="url-wrap">
+      <textarea id="urls" placeholder="Paste a link…" rows="2"></textarea>
+      <button class="paste-btn" onclick="pasteUrl()" title="Paste from clipboard">Paste</button>
+    </div>
+    <p class="hint">Separate multiple links with spaces, commas, or newlines</p>
 
     <div class="controls">
       <div class="pill-group">
@@ -401,10 +524,26 @@
     <div id="cards" class="cards"></div>
 
     <div class="footer">
-      YouTube &middot; TikTok &middot; Instagram &middot; Twitter/X &middot; Reddit &middot; Facebook<br>
-      Vimeo &middot; Twitch &middot; Dailymotion &middot; SoundCloud &middot; Loom &middot; Streamable<br>
-      Pinterest &middot; Tumblr &middot; Threads &middot; LinkedIn &middot; 1000+ more
+      <div class="platform-chips">
+        <span class="platform-chip">YouTube</span>
+        <span class="platform-chip">TikTok</span>
+        <span class="platform-chip">Instagram</span>
+        <span class="platform-chip">Twitter / X</span>
+        <span class="platform-chip">Reddit</span>
+        <span class="platform-chip">Facebook</span>
+        <span class="platform-chip">Vimeo</span>
+        <span class="platform-chip">Twitch</span>
+        <span class="platform-chip">SoundCloud</span>
+        <span class="platform-chip">Dailymotion</span>
+        <span class="platform-chip">Streamable</span>
+        <span class="platform-chip">Loom</span>
+        <span class="platform-chip">Pinterest</span>
+        <span class="platform-chip">LinkedIn</span>
+        <span class="platform-chip">+ 1000 more</span>
+      </div>
+      <p class="footer-copy">CLIPPED &mdash; Free media downloader</p>
     </div>
+
   </div>
 
   <script>
@@ -447,6 +586,19 @@
       return err.length > 80 ? err.slice(0, 80) + '...' : err;
     }
 
+    const isNative = typeof window.pywebview !== 'undefined';
+
+    async function pasteUrl() {
+      try {
+        const text = await navigator.clipboard.readText();
+        const ta = document.getElementById('urls');
+        ta.value = ta.value ? ta.value + '\n' + text : text;
+        ta.focus();
+      } catch {
+        document.getElementById('urls').focus();
+      }
+    }
+
     document.getElementById('urls').addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); }
     });
@@ -458,7 +610,7 @@
       const btn = document.getElementById('goBtn');
       const container = document.getElementById('cards');
       btn.disabled = true;
-      btn.textContent = 'Loading...';
+      btn.textContent = 'Loading…';
       container.innerHTML = '';
       cardData = [];
 
@@ -513,7 +665,6 @@
         document.getElementById('cards').appendChild(el);
       }
 
-      // Loading skeleton
       if (c.status === 'loading') {
         el.className = 'card';
         el.innerHTML = `
@@ -526,7 +677,6 @@
         return;
       }
 
-      // Error state
       if (c.status === 'info-error') {
         el.className = 'card card-error';
         el.innerHTML = `
@@ -536,7 +686,7 @@
             </div>
           </div>
           <div class="card-body">
-            <div class="card-title" style="color:var(--error)">Could not fetch video</div>
+            <div class="card-title" style="color:var(--error)">Could not fetch</div>
             <div class="card-error-msg">${esc(friendlyError(c.error || ''))}</div>
             <div class="card-error-url">${esc(c.url)}</div>
           </div>
@@ -544,13 +694,12 @@
         return;
       }
 
-      // Ready / downloading / done / error states
       el.className = 'card';
       const isAudio = currentFormat === 'audio';
 
       let thumbHtml;
       if (isAudio) {
-        thumbHtml = `<div class="no-thumb" style="color:var(--accent)"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>`;
+        thumbHtml = `<div class="no-thumb" style="color:var(--accent)"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>`;
       } else if (c.thumbnail) {
         thumbHtml = `<img src="${c.thumbnail}" alt="">`;
       } else {
@@ -568,9 +717,10 @@
       if (c.status === 'ready') {
         actionHtml = `<button class="card-dl-btn" onclick="dlCard(${idx})">Download</button>${qualityChips}`;
       } else if (c.status === 'downloading') {
-        actionHtml = `<span class="card-status downloading"><span class="spin"></span> Downloading...</span>`;
+        actionHtml = `<span class="card-status downloading"><span class="spin"></span>Downloading…</span>`;
       } else if (c.status === 'done') {
-        actionHtml = `<button class="card-dl-btn done" onclick="saveCard(${idx})">Save</button>
+        const saveLabel = isNative ? 'Show File' : 'Save';
+        actionHtml = `<button class="card-dl-btn done" onclick="saveCard(${idx})">${saveLabel}</button>
           <span class="card-status done">${esc(c.filename || '')}</span>`;
       } else if (c.status === 'error') {
         actionHtml = `<button class="card-dl-btn" onclick="dlCard(${idx})">Retry</button>
@@ -590,7 +740,6 @@
     function renderDownloadAll() {
       const existing = document.getElementById('dl-all-bar');
       if (existing) existing.remove();
-
       const bar = document.createElement('div');
       bar.id = 'dl-all-bar';
       bar.className = 'dl-all-bar';
@@ -647,7 +796,7 @@
             c.status = 'done';
             c.filename = data.filename;
             renderCard(idx);
-            saveCard(idx);
+            if (!isNative) saveCard(idx);
           } else if (data.status === 'error') {
             clearInterval(iv);
             c.status = 'error';
@@ -666,22 +815,22 @@
     function saveCard(idx) {
       const c = cardData[idx];
       if (!c.jobId) return;
-      const a = document.createElement('a');
-      a.href = `/api/file/${c.jobId}`;
-      a.download = c.filename || '';
-      a.click();
+      if (isNative) {
+        window.pywebview.api.reveal_file(c.jobId);
+      } else {
+        const a = document.createElement('a');
+        a.href = `/api/file/${c.jobId}`;
+        a.download = c.filename || '';
+        a.click();
+      }
     }
 
     async function dlAll() {
       const btn = document.querySelector('.dl-all-btn');
-      if (btn) { btn.disabled = true; btn.textContent = 'Downloading...'; }
-
+      if (btn) { btn.disabled = true; btn.textContent = 'Downloading…'; }
       for (let i = 0; i < cardData.length; i++) {
-        if (cardData[i].status === 'ready') {
-          await dlCard(i);
-        }
+        if (cardData[i].status === 'ready') await dlCard(i);
       }
-
       if (btn) { btn.disabled = false; btn.textContent = 'Download All'; }
     }
   </script>
