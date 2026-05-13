@@ -5,11 +5,11 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.web.txt .
+RUN pip install --no-cache-dir -r requirements.web.txt
 
 COPY . .
 
-EXPOSE 8899
 ENV HOST=0.0.0.0
+ENV PORT=8899
 CMD ["python", "app.py"]
