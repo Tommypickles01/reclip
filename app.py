@@ -21,6 +21,15 @@ _BOT_ERRORS = (
     "not a bot",
 )
 
+# Errors from missing/inaccessible browser — skip to next browser
+_COOKIE_ERRORS = (
+    "could not find",
+    "cookies database",
+    "no such file",
+    "unable to load",
+    "failed to decrypt",
+)
+
 YDL_BASE = {
     "noplaylist": True,
     "quiet": True,
@@ -35,26 +44,34 @@ def _is_bot_error(e):
     return any(msg in str(e).lower() for msg in _BOT_ERRORS)
 
 
+def _is_cookie_error(e):
+    return any(msg in str(e).lower() for msg in _COOKIE_ERRORS)
+
+
 def _extract_info(opts, url):
     """extract_info with automatic browser-cookie fallback on bot detection."""
+    first_error = None
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             return ydl.extract_info(url, download=False)
     except Exception as e:
         if not _is_bot_error(e):
             raise
+        first_error = e
     for browser in _BROWSERS:
         try:
             with yt_dlp.YoutubeDL({**opts, "cookiesfrombrowser": (browser,)}) as ydl:
                 return ydl.extract_info(url, download=False)
         except Exception as e:
-            if not _is_bot_error(e):
-                raise
-    raise Exception("YouTube is blocking the request. Open YouTube in your browser and try again.")
+            if _is_bot_error(e) or _is_cookie_error(e):
+                continue
+            raise
+    raise first_error or Exception("YouTube is blocking the request. Try again later.")
 
 
 def _download(opts, url):
     """ydl.download with automatic browser-cookie fallback on bot detection."""
+    first_error = None
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             ydl.download([url])
@@ -62,15 +79,17 @@ def _download(opts, url):
     except Exception as e:
         if not _is_bot_error(e):
             raise
+        first_error = e
     for browser in _BROWSERS:
         try:
             with yt_dlp.YoutubeDL({**opts, "cookiesfrombrowser": (browser,)}) as ydl:
                 ydl.download([url])
             return
         except Exception as e:
-            if not _is_bot_error(e):
-                raise
-    raise Exception("YouTube is blocking the request. Open YouTube in your browser and try again.")
+            if _is_bot_error(e) or _is_cookie_error(e):
+                continue
+            raise
+    raise first_error or Exception("YouTube is blocking the request. Try again later.")
 
 
 def run_download(job_id, url, format_choice, format_id):
