@@ -19,6 +19,10 @@ _BOT_ERRORS = (
     "access denied",
     "sign in to confirm",
     "not a bot",
+    "sign in",
+    "bot",
+    "confirm your age",
+    "http error 403",
 )
 
 # Errors from missing/inaccessible browser — skip to next browser
@@ -33,8 +37,14 @@ _COOKIE_ERRORS = (
 YDL_BASE = {
     "noplaylist": True,
     "quiet": True,
-    # android client works without PO tokens; ios/mweb require GVS PO tokens and will fail
-    "extractor_args": {"youtube": {"player_client": ["android", "tv_embedded"]}},
+    "extractor_args": {
+        "youtube": {
+            # tv_embedded skips user-auth checks; android as fallback
+            # player_skip avoids fetching the watch page (which triggers bot detection on datacenter IPs)
+            "player_client": ["tv_embedded", "android", "web_creator"],
+            "player_skip": ["webpage", "configs"],
+        }
+    },
 }
 
 _BROWSERS = ["chrome", "edge", "firefox", "brave"]
