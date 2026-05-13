@@ -1,6 +1,7 @@
 import os
 import uuid
 import glob
+import tempfile
 import threading
 import yt_dlp
 from flask import Flask, request, jsonify, send_file, render_template
@@ -12,6 +13,15 @@ DOWNLOAD_DIR = os.path.join(_app_dir, "downloads")
 os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 
 jobs = {}
+
+# Load YouTube cookies from environment variable (set YOUTUBE_COOKIES in Railway)
+_COOKIES_FILE = None
+_cookies_env = os.environ.get("YOUTUBE_COOKIES", "").strip()
+if _cookies_env:
+    _tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False)
+    _tmp.write(_cookies_env)
+    _tmp.close()
+    _COOKIES_FILE = _tmp.name
 
 # Errors that indicate YouTube bot-detection — worth retrying with browser cookies
 _BOT_ERRORS = (
@@ -39,12 +49,11 @@ YDL_BASE = {
     "quiet": True,
     "extractor_args": {
         "youtube": {
-            # tv_embedded skips user-auth checks; android as fallback
-            # player_skip avoids fetching the watch page (which triggers bot detection on datacenter IPs)
             "player_client": ["tv_embedded", "android", "web_creator"],
             "player_skip": ["webpage", "configs"],
         }
     },
+    **({"cookiefile": _COOKIES_FILE} if _COOKIES_FILE else {}),
 }
 
 _BROWSERS = ["chrome", "edge", "firefox", "brave"]
